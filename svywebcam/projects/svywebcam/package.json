@@ -1,9 +1,11 @@
 {
   "name": "@servoy/svywebcam",
-  "version": "2026.9.1",
+  "exports": {
+    ".": "./src/public-api.ts"
+  },
+  "version": "2026.9.1-pre",
   "dependencies": {
-    "ngx-webcam": "^0.4.1",
-    "tslib": "*"
+    "ngx-webcam": "^0.4.1"
   },
   "license": "MIT",
   "repository": {}

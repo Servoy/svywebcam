@@ -1,7 +1,7 @@
 Manifest-Version: 1.0
 Bundle-SymbolicName: svywebcam
 Bundle-Name: svywebcam
-Bundle-Version: 2026.9.1
+Bundle-Version: 2026.9.1-pre
 Package-Type: Web-Component
 NPM-PackageName: @servoy/svywebcam
 NG2-Components: Webcam

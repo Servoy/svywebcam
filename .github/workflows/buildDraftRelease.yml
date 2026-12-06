@@ -1,0 +1,94 @@
+name: Build and draft release Servoy Component
+
+on:
+  push:
+    branches:
+      - master
+      - 20**
+      - v20**
+  workflow_dispatch:
+  workflow_call:
+
+jobs:
+  build:
+    permissions:
+      contents: write
+
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Find component directory
+      id: find_component_dir
+      run: echo "COMPONENT_DIR=$(find . -type d -name 'META-INF' -exec dirname {} \;)" >> $GITHUB_ENV
+
+    - name: Install pnpm
+      uses: pnpm/action-setup@v6
+      with:
+          package_json_file: ${{ env.COMPONENT_DIR }}/package.json
+
+    - name: Use Node.js
+      uses: actions/setup-node@v7
+      with:
+          node-version: '26.x'
+          cache: pnpm
+          cache-dependency-path: ${{ env.COMPONENT_DIR }}/pnpm-lock.yaml
+
+    - name: Cache + Restore Angular cache
+      uses: actions/cache@v6
+      with:
+          path: ${{ env.COMPONENT_DIR }}/.angular
+          key: ${{ runner.os }}-angular-${{ hashFiles('**/pnpm-lock.yaml') }}
+          restore-keys: |
+              ${{ runner.os }}-angular-
+
+    - name: Install and build component
+      working-directory: ${{ env.COMPONENT_DIR }}
+      run: |
+        pnpm install --frozen-lockfile
+        pnpm run make_release
+
+    - name: Extract version number
+      working-directory: ${{ env.COMPONENT_DIR }}
+      run: echo "PACKAGE_VERSION=$(node -p "require('./package.json').version")" >> $GITHUB_ENV
+
+    - name: Get branch name
+      run: echo "BRANCH_NAME=${GITHUB_REF##*/}" >> $GITHUB_ENV
+
+    - name: Check if release exists and is prerelease
+      id: check_release
+      run: |
+        if gh release view "_${{ env.BRANCH_NAME }}" --json isPrerelease --jq '.isPrerelease'; then
+          echo "release_exists=true" >> $GITHUB_ENV
+        else
+          echo "release_exists=false" >> $GITHUB_ENV
+        fi
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    - name: Delete Prerelease release & Tag
+      if: env.release_exists == 'true'
+      run: |
+          gh release delete _${{ env.BRANCH_NAME }} --cleanup-tag --yes
+          while git fetch --tags --prune-tags; git tag -l | grep _${{ env.BRANCH_NAME }}; do
+            sleep 2;
+            printf "still waiting...\n"
+          done
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} 
+      
+    - name: Create release
+      run: |
+        gh release create "_${{ github.ref_name }}" --target "${{ env.BRANCH_NAME }}" --prerelease --title "Nighlty Build ${{ env.BRANCH_NAME }}" --notes "Nightly build. Branch: ${{ env.BRANCH_NAME }} Commit: ${{ github.sha }} Package Version: ${{ env.PACKAGE_VERSION }}"
+        echo "release_exists=true" >> $GITHUB_ENV
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        
+    - name: Upload assets
+      if: env.release_exists == 'true'
+      run: |
+        gh release upload "_${{ env.BRANCH_NAME }}" ${{ env.COMPONENT_DIR }}/*.zip
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }} 

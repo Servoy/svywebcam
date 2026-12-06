@@ -68,7 +68,9 @@ export class Webcam extends ServoyBaseComponent<HTMLDivElement> implements OnDes
     }
 
     ngOnDestroy() {
-        this.resizeObserver?.unobserve(this.elementRef()?.nativeElement);
+        this.resizeObserver?.disconnect();
+        // ServoyBaseComponent.ngOnDestroy unregisters the component from the servoyApi (form container)
+        super.ngOnDestroy();
     }
 
     public handleCapture(webcamImage: WebcamImage): void {
